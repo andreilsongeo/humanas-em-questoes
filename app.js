@@ -27,7 +27,7 @@ function contar(questoes,extrair){const m=new Map();questoes.forEach(q=>extrair(
 function cascata(){
  preencher('f-tema',contar(recorte(0),q=>[q.subtema]),'Todos os temas');
  preencher('f-sub',contar(recorte(1),q=>[q.tema]),'Todos os subtemas');
- preencher('f-hab',contar(recorte(2),q=>[q.habilidade]),'Todas as habilidades',(a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1)));
+ preencher('f-hab',contar(recorte(2),q=>[q.habilidade]),'Todas as habilidades',(a,b)=>{const pa=parseInt(a.slice(1)),pb=parseInt(b.slice(1));return (isNaN(pa)?999:pa)-(isNaN(pb)?999:pb)});
  preencher('f-apoio',contar(recorte(3),q=>q.apoio.split('; ')),'Todos os apoios')}
 ['busca','f-tema','f-sub','f-hab','f-apoio'].forEach(id=>$(id).addEventListener('input',aplicar));
 $('limpar').onclick=()=>{F.disc.clear();F.ano.clear();F.apl.clear();document.querySelectorAll('.chip.on').forEach(c=>c.classList.remove('on'));
