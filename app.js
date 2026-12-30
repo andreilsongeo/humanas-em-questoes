@@ -53,7 +53,7 @@ function render(){$('contagem').textContent=filtradas.length+' questão(ões)';
 $('mais').onclick=()=>{limite+=60;render()};
 $('sel-todos').onclick=()=>{filtradas.forEach(q=>sel.add(q.id));render();renderSel()};
 $('sel-nenhum').onclick=()=>{filtradas.forEach(q=>sel.delete(q.id));render();renderSel()};
-$('limpar-sel').onclick=()=>{sel.clear();render();renderSel()};
+$('limpar-sel').onclick=()=>{sel.clear();selRed.clear();render();renderRed();renderSel()};
 function questaoHTML(q,paraImprimir){const imgs=q.imagens.map(i=>`<img src="${IMAGENS[i.arquivo]||''}" alt="${esc(i.tipo)}">`).join('');
  const blocos=q.blocos.map(b=>{
    if(b.visual&&q.imagens.length) return paraImprimir?'':`<details><summary>${esc(b.titulo)} — descrição</summary><div class="bloco">${esc(b.texto)}</div></details>`;
@@ -67,7 +67,7 @@ let prevIdx=-1, scrollSalvo=0;
 function abrirPreview(id){prevIdx=filtradas.findIndex(q=>q.id===id);if(prevIdx<0)return;
  scrollSalvo=window.scrollY;$('modal').classList.add('aberto');document.body.style.overflow='hidden';renderPreview()}
 function fecharPreview(){$('modal').classList.remove('aberto');document.body.style.overflow='';
- window.scrollTo(0,scrollSalvo);prevIdx=-1}
+ window.scrollTo(0,scrollSalvo);prevIdx=-1;redIdx=-1}
 function renderPreview(){const q=filtradas[prevIdx];if(!q)return;
  $('modal-pos').textContent=(prevIdx+1)+' de '+filtradas.length+' nos resultados';
  $('modal-ant').disabled=prevIdx<=0;$('modal-prox').disabled=prevIdx>=filtradas.length-1;
@@ -86,27 +86,37 @@ function renderPreview(){const q=filtradas[prevIdx];if(!q)return;
  $('modal').scrollTop=0}
 $('modal-fechar').onclick=fecharPreview;
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal')fecharPreview()});
-$('modal-ant').onclick=()=>{if(prevIdx>0){prevIdx--;renderPreview()}};
-$('modal-prox').onclick=()=>{if(prevIdx<filtradas.length-1){prevIdx++;renderPreview()}};
-$('modal-add').onclick=()=>{const q=filtradas[prevIdx];if(!q)return;
+$('modal-ant').onclick=()=>{if(redIdx>=0){if(redIdx>0){redIdx--;renderPreviewRed()}}else if(prevIdx>0){prevIdx--;renderPreview()}};
+$('modal-prox').onclick=()=>{if(redIdx>=0){if(redIdx<redFiltradas.length-1){redIdx++;renderPreviewRed()}}else if(prevIdx<filtradas.length-1){prevIdx++;renderPreview()}};
+$('modal-add').onclick=()=>{if(redIdx>=0){const r=redFiltradas[redIdx];if(!r)return;
+ selRed.has(r.id)?selRed.delete(r.id):selRed.add(r.id);
+ const c=document.querySelector(`#r-lista input[data-red="${r.id}"]`);if(c)c.checked=selRed.has(r.id);
+ renderSel();renderPreviewRed();return}
+ const q=filtradas[prevIdx];if(!q)return;
  sel.has(q.id)?sel.delete(q.id):sel.add(q.id);
  const c=document.querySelector(`#lista input[data-id="${q.id}"]`);if(c)c.checked=sel.has(q.id);
  renderSel();renderPreview()};
-document.addEventListener('keydown',e=>{if(prevIdx<0)return;
+document.addEventListener('keydown',e=>{if(prevIdx<0&&redIdx<0)return;
+ if(redIdx>=0){if(e.key==='Escape')fecharPreview();else if(e.key==='ArrowLeft'&&redIdx>0){redIdx--;renderPreviewRed()}else if(e.key==='ArrowRight'&&redIdx<redFiltradas.length-1){redIdx++;renderPreviewRed()}return}
  if(e.key==='Escape')fecharPreview();
  else if(e.key==='ArrowLeft'&&prevIdx>0){prevIdx--;renderPreview()}
  else if(e.key==='ArrowRight'&&prevIdx<filtradas.length-1){prevIdx++;renderPreview()}});
-function renderSel(){const lista=Q.filter(q=>sel.has(q.id));$('n-sel').textContent=lista.length;
- $('selecionadas').innerHTML=lista.map((q,i)=>`<div class="sel-item"><span>${i+1}. ENEM ${q.ano} Q${q.numero} — ${esc(q.subtema)} · ${esc(q.tema)}</span><button data-rm="${q.id}" title="remover">×</button></div>`).join('')||'<div class="sub">Nenhuma questão selecionada ainda.</div>';
- document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{sel.delete(b.dataset.rm);render();renderSel()})}
-$('imprimir').onclick=()=>{const lista=Q.filter(q=>sel.has(q.id));
- if(!lista.length){alert('Selecione pelo menos uma questão.');return}
+function renderSel(){const lista=Q.filter(q=>sel.has(q.id)),reds=REDACOES.filter(r=>selRed.has(r.id));
+ $('n-sel').textContent=lista.length+reds.length;
+ $('selecionadas').innerHTML=(lista.map((q,i)=>`<div class="sel-item"><span>${i+1}. ENEM ${q.ano} Q${q.numero} — ${esc(q.subtema)} · ${esc(q.tema)}</span><button data-rm="${q.id}" title="remover">×</button></div>`).join('')
+ +reds.map((r,i)=>`<div class="sel-item"><span>R${i+1}. Redação ENEM ${r.ano} (${rotuloApl(r.aplicacao).toLowerCase()}) — ${esc(r.tema)}</span><button data-rmred="${r.id}" title="remover">×</button></div>`).join(''))
+ ||'<div class="sub">Nenhuma questão selecionada ainda.</div>';
+ document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{sel.delete(b.dataset.rm);render();renderSel()});
+ document.querySelectorAll('[data-rmred]').forEach(b=>b.onclick=()=>{selRed.delete(b.dataset.rmred);renderRed();renderSel()})}
+$('imprimir').onclick=()=>{const lista=Q.filter(q=>sel.has(q.id)),reds=REDACOES.filter(r=>selRed.has(r.id));
+ if(!lista.length&&!reds.length){alert('Selecione pelo menos uma questão ou redação.');return}
  const titulo=$('titulo').value.trim()||'Lista de questões';
  $('folha').innerHTML=`<h1>${esc(titulo)}</h1><div class="cab">Nome: ________________________________________&nbsp;&nbsp;Turma: __________&nbsp;&nbsp;Data: ____/____/________</div>`
   +lista.map((q,i)=>`<div class="q"><div class="origem">Questão ${i+1} · ENEM ${q.ano} (${rotuloApl(q.aplicacao).toLowerCase()}), Q${q.numero} · ${esc(q.disciplina)}</div>${questaoHTML(q,true)}</div>`).join('')
-  +`<div class="gabarito"><h1>Gabarito</h1><div class="cab">${esc(titulo)}</div><table><tr><th>Questão</th><th>Origem</th><th>Gabarito</th><th>Habilidade</th></tr>`
+  +reds.map((r,i)=>`<div class="q" style="break-before:page"><div class="origem">Redação ${i+1} · ENEM ${r.ano} (${rotuloApl(r.aplicacao).toLowerCase()})</div><h2 style="text-align:center">${esc(r.tema)}</h2><div class="md">${mdHTML(r.comando)}</div><h3>Textos motivadores</h3><div class="md">${mdHTML(r.motivadores)}</div></div>`).join('')
+  +(lista.length?`<div class="gabarito"><h1>Gabarito</h1><div class="cab">${esc(titulo)}</div><table><tr><th>Questão</th><th>Origem</th><th>Gabarito</th><th>Habilidade</th></tr>`
   +lista.map((q,i)=>`<tr><td>${i+1}</td><td>ENEM ${q.ano} Q${q.numero}</td><td><b>${esc(q.gabarito)}</b></td><td>${esc(q.habilidade)}</td></tr>`).join('')
-  +`</table></div>`;
+  +`</table></div>`:'');
  window.print()};
 
 /*DOCX-INICIO*/
@@ -244,12 +254,20 @@ async function gerarDocxBytes(lista,campos,buscarImagem){
   const altVis=q.imagens.some(img=>img.tipo.includes('alternativas'))&&imgsOk.length;
   if(!altVis)q.alternativas.forEach((a,j)=>
    corpo+=parXml('ABCDE'[j]+') '+a,{recuo:420,pendente:420,depois:60}))});
+ (campos.redacoes||[]).forEach((r,i)=>{
+  corpo+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  corpo+=parXml('Redação '+(i+1)+' · ENEM '+r.ano+' ('+rotuloApl(r.aplicacao).toLowerCase()+')',{tamanho:17,cor:'666666',depois:60});
+  corpo+=parXml(r.tema,{estilo:'Titulo',alinhar:'center',depois:200});
+  corpo+=blocoXml(r.comando.replace(/^#{1,6} /gm,''));
+  corpo+=parXml('Textos motivadores',{estilo:'Questao',antes:240,depois:120});
+  corpo+=blocoXml(r.motivadores.replace(/^#{1,6} /gm,'').replace(/^> /gm,''))});
+ if(lista.length){
  corpo+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
  corpo+=parXml('Gabarito',{estilo:'Titulo',alinhar:'center',depois:80});
  corpo+=parXml(String(campos.titulo||'').trim(),{alinhar:'center',tamanho:20,depois:200});
  corpo+=tabelaXml([['Questão','Origem','Gabarito','Habilidade']]
   .concat(lista.map((q,i)=>[String(i+1),'ENEM '+q.ano+' Q'+q.numero,q.gabarito,q.habilidade])),
-  {cabecalho:true,sombrear:true,tamanho:20});
+  {cabecalho:true,sombrear:true,tamanho:20});}
  const documento='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   +'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
   +' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+corpo
@@ -299,11 +317,12 @@ async function gerarDocxBytes(lista,campos,buscarImagem){
  return {bytes:zipStore(arquivos),falhasImagem:falhas}}
 /*DOCX-FIM*/
 $('baixar-docx').onclick=async()=>{const lista=Q.filter(q=>sel.has(q.id));
- if(!lista.length){alert('Selecione pelo menos uma questão.');return}
+ if(!lista.length&&!selRed.size){alert('Selecione pelo menos uma questão ou redação.');return}
  const btn=$('baixar-docx'),rotulo=btn.textContent;btn.disabled=true;btn.textContent='Gerando documento…';
  try{
   const campos={titulo:$('titulo').value,escola:$('doc-escola').value,
    disciplinaTurma:$('doc-disc-turma').value,professor:$('doc-professor').value,data:$('doc-data').value};
+  campos.redacoes=REDACOES.filter(r=>selRed.has(r.id));
   const {bytes,falhasImagem}=await gerarDocxBytes(lista,campos,async arquivo=>{
    const uri=IMAGENS[arquivo];
    if(!uri)throw new Error('imagem não encontrada: '+arquivo);
@@ -321,4 +340,53 @@ $('baixar-docx').onclick=async()=>{const lista=Q.filter(q=>sel.has(q.id));
  catch(e){alert('Não consegui gerar o documento: '+e.message)}
  finally{btn.disabled=false;btn.textContent=rotulo}};
 
-aplicar();renderSel();
+// ---- Redações: aba própria, sem misturar com o banco de questões ----
+const selRed=new Set(), FR={ano:new Set(),apl:new Set()};
+let redFiltradas=REDACOES, redIdx=-1;
+function mdHTML(md){const linhas=String(md).split('\n');let html='',buf=[];
+ const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>');
+ const despejar=()=>{if(buf.length){html+='<p>'+buf.map(inline).join('<br>')+'</p>';buf=[]}};
+ for(let i=0;i<linhas.length;i++){const l=linhas[i];
+  if(l.trim().startsWith('|')&&i+1<linhas.length&&/^\|?[\s:|-]+\|?$/.test(linhas[i+1].trim())&&linhas[i+1].includes('-')){
+   despejar();const cel=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+   html+='<table><tr>'+cel(l).map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr>';i+=2;
+   while(i<linhas.length&&linhas[i].trim().startsWith('|')){html+='<tr>'+cel(linhas[i]).map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>';i++}
+   i--;html+='</table>';continue}
+  if(/^#{1,6} /.test(l)){despejar();html+='<h3>'+inline(l.replace(/^#{1,6} /,''))+'</h3>';continue}
+  if(l.startsWith('> ')){despejar();html+='<blockquote>'+inline(l.slice(2))+'</blockquote>';continue}
+  if(!l.trim()){despejar();continue}
+  buf.push(l)}
+ despejar();return html}
+function chipsRed(el,valores,chave,rotulo){const c=$(el);valores.forEach(v=>{const b=document.createElement('button');b.className='chip';b.textContent=rotulo?rotulo(v):v;
+ b.onclick=()=>{FR[chave].has(v)?FR[chave].delete(v):FR[chave].add(v);b.classList.toggle('on');aplicarRed()};c.appendChild(b)})}
+chipsRed('r-ano',[...new Set(REDACOES.map(r=>r.ano))],'ano');
+chipsRed('r-apl',['regular','reaplicacao/PPL','2a-aplicacao','3a-aplicacao'],'apl',rotuloApl);
+$('r-busca').addEventListener('input',aplicarRed);
+$('r-limpar').onclick=()=>{FR.ano.clear();FR.apl.clear();document.querySelectorAll('#redacoes .chip.on').forEach(c=>c.classList.remove('on'));$('r-busca').value='';aplicarRed()};
+function aplicarRed(){const busca=norm($('r-busca').value.trim());
+ redFiltradas=REDACOES.filter(r=>(!FR.ano.size||FR.ano.has(r.ano))&&(!FR.apl.size||FR.apl.has(r.aplicacao))
+  &&(!busca||norm(r.tema+' '+r.comando+' '+r.motivadores).includes(busca)));renderRed()}
+function renderRed(){$('r-contagem').textContent=redFiltradas.length+' proposta(s) de redação';
+ $('r-lista').innerHTML=redFiltradas.map(r=>`<div class="card">
+  <label><input type="checkbox" data-red="${r.id}" ${selRed.has(r.id)?'checked':''}>
+  <span><span class="meta">ENEM ${r.ano} · ${rotuloApl(r.aplicacao).toLowerCase()}</span>
+  <span class="tema" style="display:block">${esc(r.tema)}</span></span></label>
+  <div class="acoes"><button class="ver" data-verred="${r.id}">Ver proposta</button></div></div>`).join('');
+ document.querySelectorAll('#r-lista input').forEach(c=>c.onchange=()=>{c.checked?selRed.add(c.dataset.red):selRed.delete(c.dataset.red);renderSel()});
+ document.querySelectorAll('[data-verred]').forEach(b=>b.onclick=()=>abrirPreviewRed(b.dataset.verred))}
+function abrirPreviewRed(id){redIdx=redFiltradas.findIndex(r=>r.id===id);if(redIdx<0)return;
+ scrollSalvo=window.scrollY;$('modal').classList.add('aberto');document.body.style.overflow='hidden';renderPreviewRed()}
+function renderPreviewRed(){const r=redFiltradas[redIdx];if(!r)return;
+ $('modal-pos').textContent=(redIdx+1)+' de '+redFiltradas.length+' nas propostas';
+ $('modal-ant').disabled=redIdx<=0;$('modal-prox').disabled=redIdx>=redFiltradas.length-1;
+ $('modal-corpo').innerHTML=`<h2 id="modal-titulo">Redação · ENEM ${r.ano}</h2>`
+  +'<div class="meta-grade"><div><b>Aplicação</b>'+esc(rotuloApl(r.aplicacao))+'</div><div><b>Tema</b>'+esc(r.tema)+'</div></div>'
+  +'<div class="md">'+mdHTML(r.comando)+'</div><h3 style="color:var(--claro)">Textos motivadores</h3><div class="md">'+mdHTML(r.motivadores)+'</div>';
+ $('modal-add').textContent=selRed.has(r.id)?'Remover da lista':'Adicionar à minha lista';
+ $('modal-gabarito').innerHTML='';$('modal').scrollTop=0}
+$('aba-questoes').onclick=()=>{$('questoes').style.display='';$('redacoes').style.display='none';
+ $('aba-questoes').classList.add('on');$('aba-redacoes').classList.remove('on')};
+$('aba-redacoes').onclick=()=>{$('questoes').style.display='none';$('redacoes').style.display='block';
+ $('aba-redacoes').classList.add('on');$('aba-questoes').classList.remove('on')};
+
+aplicar();aplicarRed();renderSel();
