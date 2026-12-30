@@ -6,8 +6,9 @@ const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/
 function chips(el,valores,chave,rotulo){const c=$(el);valores.forEach(v=>{const b=document.createElement('button');b.className='chip';b.textContent=rotulo?rotulo(v):v;
  b.onclick=()=>{F[chave].has(v)?F[chave].delete(v):F[chave].add(v);b.classList.toggle('on');aplicar()};c.appendChild(b)})}
 chips('f-disc',['Geografia','História','Sociologia','Filosofia'],'disc');
-chips('f-ano',[2017,2018,2019,2020,2021,2022,2023,2024,2025,2026],'ano');
-chips('f-apl',['regular','reaplicacao/PPL'],'apl',v=>v==='regular'?'Regular':'Reaplicação/PPL');
+chips('f-ano',[2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026],'ano');
+const rotuloApl=v=>({'regular':'Regular','reaplicacao/PPL':'Reaplicação/PPL','2a-aplicacao':'2ª aplicação','3a-aplicacao':'3ª aplicação'}[v]||v);
+chips('f-apl',['regular','reaplicacao/PPL','2a-aplicacao','3a-aplicacao'],'apl',rotuloApl);
 // Filtros em cascata: cada dropdown mostra só o que existe no recorte
 // definido pelos filtros acima dele (disciplina/ano/aplicação → Tema →
 // Subtema → habilidade → apoio), com a contagem de questões de cada opção.
@@ -41,7 +42,7 @@ function aplicar(){cascata();const busca=norm($('busca').value.trim()),tema=$('f
 function render(){$('contagem').textContent=filtradas.length+' questão(ões)';
  $('lista').innerHTML=filtradas.slice(0,limite).map(q=>`<div class="card">
   <label><input type="checkbox" data-id="${q.id}" ${sel.has(q.id)?'checked':''}>
-  <span><span class="meta">ENEM ${q.ano} · ${q.aplicacao==='regular'?'regular':'reaplicação/PPL'} · Q${q.numero}</span>
+  <span><span class="meta">ENEM ${q.ano} · ${rotuloApl(q.aplicacao).toLowerCase()} · Q${q.numero}</span>
   <span class="tema" style="display:block" title="Subtema">${esc(q.tema)}</span>
   <span class="tag">${esc(q.disciplina)}</span><span class="tag" title="Tema">${esc(q.subtema)}</span><span class="tag">${esc(q.habilidade)}</span><span class="tag">${esc(q.apoio)}</span>${q.imagens.length?'<span class="tag">imagem</span>':''}
   </span></label>
@@ -70,7 +71,7 @@ function fecharPreview(){$('modal').classList.remove('aberto');document.body.sty
 function renderPreview(){const q=filtradas[prevIdx];if(!q)return;
  $('modal-pos').textContent=(prevIdx+1)+' de '+filtradas.length+' nos resultados';
  $('modal-ant').disabled=prevIdx<=0;$('modal-prox').disabled=prevIdx>=filtradas.length-1;
- const meta=[['Origem','ENEM '+q.ano+' · '+(q.aplicacao==='regular'?'regular':'reaplicação/PPL')+' · Q'+q.numero],
+ const meta=[['Origem','ENEM '+q.ano+' · '+rotuloApl(q.aplicacao).toLowerCase()+' · Q'+q.numero],
   ['Disciplina',q.disciplina],['Tema',q.subtema],['Subtema',q.tema],
   ['Habilidade',q.habilidade+(q.competencia?' · '+q.competencia:'')],['Apoio',q.apoio]];
  if(q.tri!==''&&q.tri!=null)meta.push(['Dificuldade (TRI b)',parseFloat(q.tri).toFixed(2).replace('.',',')]);
@@ -102,7 +103,7 @@ $('imprimir').onclick=()=>{const lista=Q.filter(q=>sel.has(q.id));
  if(!lista.length){alert('Selecione pelo menos uma questão.');return}
  const titulo=$('titulo').value.trim()||'Lista de questões';
  $('folha').innerHTML=`<h1>${esc(titulo)}</h1><div class="cab">Nome: ________________________________________&nbsp;&nbsp;Turma: __________&nbsp;&nbsp;Data: ____/____/________</div>`
-  +lista.map((q,i)=>`<div class="q"><div class="origem">Questão ${i+1} · ENEM ${q.ano} (${q.aplicacao==='regular'?'regular':'reaplicação/PPL'}), Q${q.numero} · ${esc(q.disciplina)}</div>${questaoHTML(q,true)}</div>`).join('')
+  +lista.map((q,i)=>`<div class="q"><div class="origem">Questão ${i+1} · ENEM ${q.ano} (${rotuloApl(q.aplicacao).toLowerCase()}), Q${q.numero} · ${esc(q.disciplina)}</div>${questaoHTML(q,true)}</div>`).join('')
   +`<div class="gabarito"><h1>Gabarito</h1><div class="cab">${esc(titulo)}</div><table><tr><th>Questão</th><th>Origem</th><th>Gabarito</th><th>Habilidade</th></tr>`
   +lista.map((q,i)=>`<tr><td>${i+1}</td><td>ENEM ${q.ano} Q${q.numero}</td><td><b>${esc(q.gabarito)}</b></td><td>${esc(q.habilidade)}</td></tr>`).join('')
   +`</table></div>`;
@@ -229,7 +230,7 @@ async function gerarDocxBytes(lista,campos,buscarImagem){
  corpo+=parXml(String(campos.titulo||'').trim()||'________________________________________',
   {estilo:'Titulo',alinhar:'center',antes:120,depois:240});
  lista.forEach((q,i)=>{
-  const origem='ENEM '+q.ano+' ('+(q.aplicacao==='regular'?'regular':'reaplicação/PPL')+'), Q'+q.numero
+  const origem='ENEM '+q.ano+' ('+rotuloApl(q.aplicacao).toLowerCase()+'), Q'+q.numero
    +' · '+q.disciplina+' · '+q.habilidade;
   corpo+=parXml('Questão '+(i+1),{estilo:'Questao',antes:280,depois:20,manterProximo:true});
   corpo+=parXml(origem,{tamanho:17,cor:'666666',depois:100,manterProximo:true});

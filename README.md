@@ -1,6 +1,6 @@
 # Humanas em Questões
 
-Ferramenta do professor para montar listas e provas a partir do banco de **900 questões de Ciências Humanas do ENEM (2017–2026)**, aplicações regular e reaplicação/PPL, caderno Azul.
+Ferramenta do professor para montar listas e provas a partir do banco de **1.770 questões de Ciências Humanas do ENEM (2006–2026)**, aplicações regular, reaplicação/PPL e aplicações extras (2ª de 2016, 3ª de 2014); de 2006 a 2008, questões de perfil Humanas das provas interdisciplinares, na numeração original.
 
 ## Como usar
 
